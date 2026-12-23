@@ -7,6 +7,7 @@ import '../../../../core/widgets/dynamic_user_avatar.dart';
 import '../../../../core/widgets/expandable_text.dart';
 import '../../../../core/widgets/post_image_widget.dart';
 import '../../models/post_model.dart';
+import '../screens/pdf_ai_chat_screen.dart';
 import '../../data/post_repository.dart';
 import '../screens/post_details_screen.dart';
 import 'post_action_bar.dart';
@@ -166,6 +167,85 @@ class PostCardWidget extends StatelessWidget {
                   trimLength: 160,
                 ),
               ),
+
+            // PDF Attachment + NotebookLM AI Chat Button
+            if (post.hasPdf) ...[
+              const SizedBox(height: 10.0),
+              Container(
+                padding: const EdgeInsets.all(12.0),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(14.0),
+                  border: Border.all(color: AppColors.borderLight),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 38.0,
+                          height: 38.0,
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(10.0),
+                          ),
+                          child: Icon(
+                            Icons.picture_as_pdf_rounded,
+                            color: AppColors.primary,
+                            size: 20.0,
+                          ),
+                        ),
+                        const SizedBox(width: 10.0),
+                        Expanded(
+                          child: Text(
+                            post.pdfName ?? 'Document.pdf',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.navy,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10.0),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => PdfAiChatScreen(
+                              pdfBase64: post.pdfBase64!,
+                              pdfName: post.pdfName ?? 'Document.pdf',
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.auto_awesome_rounded, size: 17.0),
+                      label: const Text(
+                        'Chat with AI about this PDF',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 10.0),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10.0),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
 
             // Post Project Reference Badge (مشروع مرجعي من GitHub)
             if (post.hasProjectRef)

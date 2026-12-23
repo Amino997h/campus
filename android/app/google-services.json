@@ -7,6 +7,43 @@
   "client": [
     {
       "client_info": {
+        "mobilesdk_app_id": "1:256171839420:android:011232d4660a5ab950a5b9",
+        "android_client_info": {
+          "package_name": "com.campus.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "256171839420-blproo53tfa373vmiv3mhg5b7f3hgb3n.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.campus.app",
+            "certificate_hash": "921e4837db1048d9c2038e8643a244bdede4aa68"
+          }
+        },
+        {
+          "client_id": "256171839420-0lu8lllcla515lgeuhpmo8tsljf9mc8u.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyATXGcDOYnzPmbn3qI6mhYBxsZymUaLwTU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "256171839420-0lu8lllcla515lgeuhpmo8tsljf9mc8u.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:256171839420:android:4075fc68de569ec750a5b9",
         "android_client_info": {
           "package_name": "com.example.flutter_application_2"

@@ -1,13 +1,12 @@
+import 'dart:convert';
 import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../../core/constants/app_colors.dart';
-import '../../../../core/utils/image_utils.dart';
 import '../../../../core/utils/ui_helpers.dart';
 import '../../data/post_repository.dart';
-import '../../../profile/models/project_model.dart';
-import '../../../profile/data/profile_repository.dart';
-import '../widgets/select_project_bottom_sheet.dart';
 
 class CreatePostScreen extends StatefulWidget {
   const CreatePostScreen({super.key});
@@ -19,11 +18,11 @@ class CreatePostScreen extends StatefulWidget {
 class _CreatePostScreenState extends State<CreatePostScreen> {
   final TextEditingController _contentController = TextEditingController();
   final PostRepository _postRepo = PostRepository();
-  final ProfileRepository _profileRepo = ProfileRepository();
 
-  ProjectModel? _selectedProject;
   String? _base64Image;
   Uint8List? _imageBytes;
+  String? _pdfBase64;
+  String? _pdfName;
   bool _isPosting = false;
 
   @override
@@ -33,64 +32,85 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   }
 
   Future<void> _pickImage() async {
-    try {
-      final img = await ImageUtils.pickImageFromGallery(
-        maxWidth: 1024,
-        maxHeight: 1024,
-        imageQuality: 85,
-      );
-
-      if (img != null) {
-        final bytes = ImageUtils.decodeBase64(img);
-        setState(() {
-          _base64Image = img;
-          _imageBytes = bytes;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        UIHelpers.showSnackBar(
-          context,
-          'Could not pick image: $e',
-          backgroundColor: AppColors.primary,
-        );
-      }
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 70,
+    );
+    if (picked != null) {
+      final bytes = await picked.readAsBytes();
+      setState(() {
+        _base64Image = base64Encode(bytes);
+        _imageBytes = bytes;
+      });
     }
   }
 
   void _removeImage() {
     setState(() {
-      _imageBytes = null;
       _base64Image = null;
+      _imageBytes = null;
     });
   }
 
-  void _removeProject() {
+  Future<void> _pickPdf() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf'],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+
+      final file = result.files.single;
+      final bytes = file.bytes;
+      if (bytes == null) {
+        if (mounted) {
+          UIHelpers.showSnackBar(
+            context,
+            'Could not read the selected PDF file.',
+            backgroundColor: Colors.redAccent,
+          );
+        }
+        return;
+      }
+
+      if (bytes.length > 700 * 1024) {
+        if (mounted) {
+          UIHelpers.showSnackBar(
+            context,
+            'PDF file is too large (max 700 KB).',
+            backgroundColor: Colors.redAccent,
+          );
+        }
+        return;
+      }
+
+      setState(() {
+        _pdfBase64 = base64Encode(bytes);
+        _pdfName = file.name;
+      });
+    } catch (e) {
+      if (mounted) {
+        UIHelpers.showSnackBar(
+          context,
+          'Error picking PDF: $e',
+          backgroundColor: Colors.redAccent,
+        );
+      }
+    }
+  }
+
+  void _removePdf() {
     setState(() {
-      _selectedProject = null;
+      _pdfBase64 = null;
+      _pdfName = null;
     });
-  }
-
-  void _openSelectProjectSheet() {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24.0)),
-      ),
-      builder: (ctx) => SelectProjectBottomSheet(
-        profileRepo: _profileRepo,
-        onProjectSelected: (project) {
-          setState(() {
-            _selectedProject = project;
-          });
-        },
-      ),
-    );
   }
 
   Future<void> _handlePost() async {
     final text = _contentController.text.trim();
-    if (text.isEmpty && _base64Image == null && _selectedProject == null) return;
+    if (text.isEmpty && _base64Image == null && _pdfBase64 == null) return;
 
     setState(() {
       _isPosting = true;
@@ -100,9 +120,8 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       await _postRepo.createPost(
         text: text,
         imageUrl: _base64Image,
-        projectRefId: _selectedProject?.id,
-        projectRefTitle: _selectedProject?.title,
-        projectRefUrl: _selectedProject?.githubUrl,
+        pdfBase64: _pdfBase64,
+        pdfName: _pdfName,
       );
       if (mounted) {
         Navigator.pop(context);
@@ -117,7 +136,11 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         setState(() {
           _isPosting = false;
         });
-        Navigator.pop(context);
+        UIHelpers.showSnackBar(
+          context,
+          'Error publishing post: $e',
+          backgroundColor: Colors.redAccent,
+        );
       }
     }
   }
@@ -130,59 +153,56 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.close_rounded, color: AppColors.navy),
+          icon: Icon(Icons.close_rounded, color: AppColors.navy, size: 26),
           onPressed: () => Navigator.pop(context),
         ),
         centerTitle: true,
         title: Text(
-          'create post',
+          'New Post',
           style: GoogleFonts.varelaRound(
             color: AppColors.navy,
-            fontSize: 24.0,
-            fontWeight: FontWeight.bold,
-            letterSpacing: -0.5,
+            fontSize: 20.0,
+            fontWeight: FontWeight.w800,
           ),
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 10.0),
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16.0),
+            padding: const EdgeInsets.only(right: 12.0),
+            child: Center(
+              child: ElevatedButton(
+                onPressed: _isPosting ? null : _handlePost,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20.0),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 18.0, vertical: 8.0),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 18.0),
-                elevation: 0,
+                child: _isPosting
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text(
+                        'Post',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 13.5),
+                      ),
               ),
-              onPressed: _isPosting ? null : _handlePost,
-              child: _isPosting
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                    )
-                  : const Text(
-                      'Post',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-                    ),
             ),
           ),
         ],
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1.0),
-          child: Divider(
-            height: 1.0,
-            thickness: 1.0,
-            indent: 8,
-            endIndent: 8,
-            color: AppColors.borderLight,
-          ),
-        ),
       ),
       body: Column(
         children: [
+          const Divider(height: 1, color: AppColors.borderLight),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(16.0),
@@ -192,23 +212,27 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                   TextField(
                     controller: _contentController,
                     maxLines: null,
-                    keyboardType: TextInputType.multiline,
-                    style: const TextStyle(fontSize: 16.0, height: 1.4, color: AppColors.textDark),
+                    minLines: 4,
+                    autofocus: true,
+                    style: const TextStyle(
+                      fontSize: 16.0,
+                      color: AppColors.textDark,
+                      height: 1.5,
+                    ),
                     decoration: const InputDecoration(
-                      hintText: "what's on your mind?",
+                      hintText: 'Share a note, image, or PDF with campus...',
                       hintStyle: TextStyle(
-                        fontSize: 16.0,
                         color: AppColors.textMuted,
+                        fontSize: 16.0,
                       ),
                       border: InputBorder.none,
                     ),
                   ),
-
-                  // معاينة المشروع المرجعي المختار مع إمكانية إزالته
-                  if (_selectedProject != null) ...[
-                    const SizedBox(height: 12),
+                  if (_pdfBase64 != null && _pdfName != null) ...[
+                    const SizedBox(height: 16),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14.0, vertical: 12.0),
                       decoration: BoxDecoration(
                         color: AppColors.surface,
                         borderRadius: BorderRadius.circular(16.0),
@@ -217,85 +241,59 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                       child: Row(
                         children: [
                           Container(
-                            width: 36.0,
-                            height: 36.0,
+                            width: 40.0,
+                            height: 40.0,
                             decoration: BoxDecoration(
-                              color: AppColors.navy.withValues(alpha: 0.06),
+                              color: AppColors.primary.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(10.0),
                             ),
-                            child: Center(
-                              child: Icon(Icons.code_rounded, color: AppColors.navy, size: 18.0),
+                            child: Icon(
+                              Icons.picture_as_pdf_rounded,
+                              color: AppColors.primary,
+                              size: 22.0,
                             ),
                           ),
-                          const SizedBox(width: 10.0),
+                          const SizedBox(width: 12.0),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        _selectedProject!.title,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 13.0,
-                                          fontWeight: FontWeight.bold,
-                                          color: AppColors.navy,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6.0),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 1.5),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.searchBarBg,
-                                        borderRadius: BorderRadius.circular(6.0),
-                                        border: Border.all(
-                                          color: AppColors.borderLight,
-                                          width: 1.0,
-                                        ),
-                                      ),
-                                      child: const Text(
-                                        'Project',
-                                        style: TextStyle(
-                                          fontSize: 9.5,
-                                          color: AppColors.textMuted,
-                                          fontWeight: FontWeight.w600,
-                                          letterSpacing: 0.3,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 2.0),
                                 Text(
-                                  _selectedProject!.githubUrl,
+                                  _pdfName!,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 11.0, color: AppColors.textMuted),
+                                  style: TextStyle(
+                                    fontSize: 14.0,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.navy,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                const Text(
+                                  'PDF Document • Ready for Campus AI',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppColors.textMuted,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.close_rounded, size: 18, color: AppColors.textMuted),
-                            onPressed: _removeProject,
-                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.close_rounded,
+                                size: 20, color: AppColors.textMuted),
+                            onPressed: _removePdf,
                           ),
                         ],
                       ),
                     ),
                   ],
-
-                  // معاينة الصورة المختارة مع إمكانية حذفها
                   if (_imageBytes != null) ...[
                     const SizedBox(height: 16),
                     Stack(
                       children: [
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(12.0),
+                          borderRadius: BorderRadius.circular(16.0),
                           child: Image.memory(
                             _imageBytes!,
                             width: double.infinity,
@@ -307,10 +305,17 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                           right: 8,
                           child: GestureDetector(
                             onTap: _removeImage,
-                            child: CircleAvatar(
-                              radius: 14,
-                              backgroundColor: Colors.black.withValues(alpha: 0.6),
-                              child: const Icon(Icons.close_rounded, size: 16, color: Colors.white),
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.6),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.close_rounded,
+                                color: Colors.white,
+                                size: 18,
+                              ),
                             ),
                           ),
                         ),
@@ -321,43 +326,51 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
               ),
             ),
           ),
-          const Divider(
-            height: 1.0,
-            thickness: 1.0,
-            color: AppColors.borderLight,
-          ),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-            color: Colors.white,
+            padding:
+                const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: AppColors.borderLight)),
+            ),
             child: Row(
               children: [
                 IconButton(
                   iconSize: 26.0,
-                  icon: Icon(Icons.add_photo_alternate_rounded, color: AppColors.primary),
-                  tooltip: 'إضافة صورة',
+                  icon: Icon(
+                    Icons.add_photo_alternate_rounded,
+                    color: AppColors.primary,
+                  ),
+                  tooltip: 'Add Image',
                   onPressed: _pickImage,
                 ),
                 IconButton(
-                  iconSize: 24.0,
+                  iconSize: 26.0,
                   icon: Icon(
-                    Icons.code_rounded,
-                    color: _selectedProject != null ? AppColors.primary : AppColors.navy,
+                    Icons.picture_as_pdf_rounded,
+                    color: AppColors.primary,
                   ),
-                  tooltip: 'ربط مشروع تخرج / GitHub كمرجع',
-                  onPressed: _openSelectProjectSheet,
+                  tooltip: 'Attach PDF',
+                  onPressed: _pickPdf,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    _selectedProject != null
-                        ? 'مرتبط بمشروع: ${_selectedProject!.title}'
-                        : (_imageBytes != null ? 'تم إرفاق صورة' : 'أضف صورة أو اربط مشروعاً'),
+                    _pdfName != null
+                        ? 'PDF: $_pdfName'
+                        : (_imageBytes != null
+                            ? 'Image attached'
+                            : 'Attach an image or PDF'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: _selectedProject != null ? AppColors.primary : AppColors.textMuted,
-                      fontWeight: _selectedProject != null ? FontWeight.bold : FontWeight.normal,
+                      color: (_pdfName != null || _imageBytes != null)
+                          ? AppColors.primary
+                          : AppColors.textMuted,
+                      fontWeight: (_pdfName != null || _imageBytes != null)
+                          ? FontWeight.bold
+                          : FontWeight.normal,
                     ),
                   ),
                 ),

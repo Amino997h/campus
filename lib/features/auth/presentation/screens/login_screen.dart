@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/constants/app_colors.dart';
-import '../../../../core/navigation/transitions.dart';
 import '../../../../core/utils/ui_helpers.dart';
 import '../../data/auth_repository.dart';
 import '../widgets/campus_auth_header.dart';
-import 'signup_screen.dart';
-import 'forgot_password_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -16,27 +13,16 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final TextEditingController _emailController = TextEditingController();
-  final TextEditingController _passwordController = TextEditingController();
   final AuthRepository _authRepo = AuthRepository();
-  bool _obscurePassword = true;
-  bool _isLoading = false;
-
-  @override
-  void dispose() {
-    _emailController.dispose();
-    _passwordController.dispose();
-    super.dispose();
-  }
-
   bool _isGoogleLoading = false;
+  bool _isProfessor = false;
 
   Future<void> _handleGoogleSignIn() async {
     setState(() {
       _isGoogleLoading = true;
     });
 
-    final error = await _authRepo.signInWithGoogle();
+    final error = await _authRepo.signInWithGoogle(isProfessor: _isProfessor);
 
     if (!mounted) return;
     setState(() {
@@ -61,42 +47,59 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _handleLogin() async {
-    final email = _emailController.text.trim();
-    final password = _passwordController.text.trim();
-
-    if (email.isEmpty || password.isEmpty) {
-      UIHelpers.showSnackBar(context, 'Please enter email and password');
-      return;
-    }
-
-    setState(() {
-      _isLoading = true;
-    });
-
-    final error = await _authRepo.signIn(email: email, password: password);
-
-    if (!mounted) return;
-    setState(() {
-      _isLoading = false;
-    });
-
-    if (error == null) {
-      if (Navigator.canPop(context)) {
-        Navigator.pop(context);
-      }
-      UIHelpers.showSnackBar(
-        context,
-        'Logged in successfully!',
-        backgroundColor: AppColors.primary,
-      );
-    } else {
-      UIHelpers.showSnackBar(
-        context,
-        error,
-        backgroundColor: Colors.redAccent,
-      );
-    }
+  Widget _buildRoleCard({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.primary.withValues(alpha: 0.08)
+                : AppColors.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected ? AppColors.primary : AppColors.borderLight,
+              width: selected ? 1.8 : 1.0,
+            ),
+          ),
+          child: Column(
+            children: [
+              Icon(
+                icon,
+                size: 30,
+                color: selected ? AppColors.primary : AppColors.navy,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: selected ? AppColors.primary : AppColors.navy,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -108,7 +111,11 @@ class _LoginScreenState extends State<LoginScreen> {
         elevation: 0,
         leading: Navigator.canPop(context)
             ? IconButton(
-                icon: Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.navy, size: 20),
+                icon: Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  color: AppColors.navy,
+                  size: 20,
+                ),
                 onPressed: () => Navigator.pop(context),
               )
             : null,
@@ -118,281 +125,91 @@ class _LoginScreenState extends State<LoginScreen> {
           style: GoogleFonts.varelaRound(
             color: AppColors.primary,
             fontSize: 26.0,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w800,
             letterSpacing: -0.5,
           ),
         ),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1.0),
-          child: Divider(
-            height: 1.0,
-            thickness: 1.0,
-            indent: 8,
-            endIndent: 8,
-            color: AppColors.borderLight,
-          ),
-        ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 30.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const CampusAuthHeader(
-              icon: Icons.lock_outline_rounded,
-              title: 'Welcome Back',
-              subtitle: 'Sign in to connect with your campus community',
-            ),
-            const SizedBox(height: 32),
-
-            // Email Field
-            const Text(
-              'University Email',
-              style: TextStyle(
-                fontSize: 13.0,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textDark,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const CampusAuthHeader(
+                icon: Icons.school_rounded,
+                title: 'Welcome to Campus',
+                subtitle: 'Choose your role and sign in with Google.',
               ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _emailController,
-              keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14.0,
-                  vertical: 12.0,
-                ),
-                hintText: 'student@university.edu',
-                hintStyle: const TextStyle(fontSize: 13.0, color: AppColors.textMuted),
-                prefixIcon: Icon(Icons.mail_outline_rounded, color: AppColors.navy, size: 20),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16.0),
-                  borderSide: const BorderSide(
-                    color: AppColors.borderLight,
+              const SizedBox(height: 28),
+              Row(
+                children: [
+                  _buildRoleCard(
+                    title: 'Student',
+                    subtitle: 'Any Google + ID Card',
+                    icon: Icons.person_rounded,
+                    selected: !_isProfessor,
+                    onTap: () => setState(() => _isProfessor = false),
                   ),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16.0),
-                  borderSide: const BorderSide(
-                    color: AppColors.borderLight,
+                  const SizedBox(width: 12),
+                  _buildRoleCard(
+                    title: 'Professor',
+                    subtitle: 'University .dz email',
+                    icon: Icons.workspace_premium_rounded,
+                    selected: _isProfessor,
+                    onTap: () => setState(() => _isProfessor = true),
                   ),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16.0),
-                  borderSide: BorderSide(
-                    color: AppColors.primary,
-                    width: 1.5,
-                  ),
-                ),
+                ],
               ),
-            ),
-            const SizedBox(height: 18),
-
-            // Password Field
-            const Text(
-              'Password',
-              style: TextStyle(
-                fontSize: 13.0,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textDark,
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _passwordController,
-              obscureText: _obscurePassword,
-              decoration: InputDecoration(
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14.0,
-                  vertical: 12.0,
-                ),
-                hintText: 'Enter your password',
-                hintStyle: const TextStyle(fontSize: 13.0, color: AppColors.textMuted),
-                prefixIcon: Icon(Icons.lock_outline_rounded, color: AppColors.navy, size: 20),
-                suffixIcon: IconButton(
-                  icon: Icon(
-                    _obscurePassword ? Icons.visibility_off_rounded : Icons.visibility_rounded,
-                    color: AppColors.textMuted,
-                    size: 20,
-                  ),
-                  onPressed: () {
-                    setState(() {
-                      _obscurePassword = !_obscurePassword;
-                    });
-                  },
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16.0),
-                  borderSide: const BorderSide(
-                    color: AppColors.borderLight,
-                  ),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16.0),
-                  borderSide: const BorderSide(
-                    color: AppColors.borderLight,
-                  ),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16.0),
-                  borderSide: BorderSide(
-                    color: AppColors.primary,
-                    width: 1.5,
-                  ),
-                ),
-              ),
-            ),
-
-            // Forgot password
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    SlidePageTransition(page: const ForgotPasswordScreen()),
-                  );
-                },
-                child: Text(
-                  'Forgot Password?',
-                  style: TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 12.0,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Login Button
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14.0),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20.0),
-                ),
-                elevation: 0,
-              ),
-              onPressed: (_isLoading || _isGoogleLoading) ? null : _handleLogin,
-              child: _isLoading
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                    )
-                  : const Text(
-                      'Log In',
-                      style: TextStyle(
-                        fontSize: 15.0,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-            ),
-            const SizedBox(height: 20),
-
-            // Divider Or
-            Row(
-              children: [
-                const Expanded(child: Divider(color: AppColors.borderLight)),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: Text(
-                    'OR',
-                    style: TextStyle(
-                      fontSize: 12.0,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textMuted.withValues(alpha: 0.8),
-                    ),
-                  ),
-                ),
-                const Expanded(child: Divider(color: AppColors.borderLight)),
-              ],
-            ),
-            const SizedBox(height: 20),
-
-            // Google Sign In Button
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: AppColors.textDark,
-                padding: const EdgeInsets.symmetric(vertical: 13.0),
-                side: const BorderSide(color: AppColors.borderLight, width: 1.2),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20.0),
-                ),
-                elevation: 0,
-              ),
-              onPressed: (_isLoading || _isGoogleLoading) ? null : _handleGoogleSignIn,
-              child: _isGoogleLoading
-                  ? SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
-                    )
-                  : Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        // أيقونة Google الملونة
-                        Image.network(
-                          'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Google_%22G%22_logo.svg/480px-Google_%22G%22_logo.svg.png',
+              const SizedBox(height: 28),
+              SizedBox(
+                width: double.infinity,
+                height: 54,
+                child: OutlinedButton.icon(
+                  onPressed: _isGoogleLoading ? null : _handleGoogleSignIn,
+                  icon: _isGoogleLoading
+                      ? SizedBox(
                           width: 20,
                           height: 20,
-                          errorBuilder: (context, error, stackTrace) => const Icon(
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.navy,
+                          ),
+                        )
+                      : Image.network(
+                          'https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg',
+                          height: 22,
+                          width: 22,
+                          errorBuilder: (_, _, _) => Icon(
                             Icons.g_mobiledata_rounded,
-                            size: 24,
-                            color: Colors.red,
+                            size: 28,
+                            color: AppColors.navy,
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        const Text(
-                          'Continue with Google',
-                          style: TextStyle(
-                            fontSize: 14.0,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textDark,
-                          ),
-                        ),
-                      ],
-                    ),
-            ),
-            const SizedBox(height: 24),
-
-            // Sign Up Option
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Text(
-                  "Don't have an account? ",
-                  style: TextStyle(
-                    fontSize: 13.0,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-                GestureDetector(
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      SlidePageTransition(page: const SignUpScreen()),
-                    );
-                  },
-                  child: Text(
-                    'Sign Up',
+                  label: Text(
+                    _isGoogleLoading
+                        ? 'Signing in...'
+                        : (_isProfessor
+                            ? 'Continue as Professor (.dz)'
+                            : 'Continue as Student'),
                     style: TextStyle(
-                      fontSize: 13.0,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
+                      color: AppColors.navy,
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(color: Colors.grey.shade300, width: 1.5),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    backgroundColor: Colors.white,
+                  ),
                 ),
-              ],
-            ),
-          ],
+              ),
+              const SizedBox(height: 24),
+            ],
+          ),
         ),
       ),
     );

@@ -11,6 +11,8 @@ class PostModel {
   final String? projectRefId;
   final String? projectRefTitle;
   final String? projectRefUrl;
+  final String? pdfBase64;
+  final String? pdfName;
   final List<String> likes;
   final int likesCount;
   final int commentsCount;
@@ -28,6 +30,8 @@ class PostModel {
     this.projectRefId,
     this.projectRefTitle,
     this.projectRefUrl,
+    this.pdfBase64,
+    this.pdfName,
     this.likes = const [],
     this.likesCount = 0,
     this.commentsCount = 0,
@@ -38,6 +42,7 @@ class PostModel {
   bool isLikedBy(String uid) => likes.contains(uid);
   bool isOwner(String uid) => authorUid == uid;
   bool get hasImage => imageUrl.trim().isNotEmpty;
+  bool get hasPdf => pdfBase64 != null && pdfBase64!.trim().isNotEmpty;
   bool get hasContent => content.trim().isNotEmpty;
   bool get hasProjectRef =>
       projectRefTitle != null &&
@@ -70,6 +75,8 @@ class PostModel {
       projectRefId: data['projectRefId'],
       projectRefTitle: data['projectRefTitle'],
       projectRefUrl: data['projectRefUrl'],
+      pdfBase64: data['pdfBase64'],
+      pdfName: data['pdfName'],
       likes: likesList,
       likesCount: effectiveLikesCount,
       commentsCount: (data['commentsCount'] as num?)?.toInt() ?? 0,

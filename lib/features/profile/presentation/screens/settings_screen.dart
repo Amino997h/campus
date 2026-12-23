@@ -6,7 +6,6 @@ import '../../../presence/data/presence_service.dart';
 import '../../../auth/data/auth_repository.dart';
 import '../../data/profile_repository.dart';
 import 'edit_profile_screen.dart';
-import 'verification_settings_screen.dart';
 import 'theme_customization_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -146,30 +145,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 context,
                 SlidePageTransition(page: const ThemeCustomizationScreen()),
               );
-            },
-          ),
-          ListTile(
-            leading: CircleAvatar(
-              radius: 18,
-              backgroundColor: AppColors.avatarBg,
-              child: Icon(Icons.verified_user_rounded, size: 20, color: AppColors.primary),
-            ),
-            title: const Text('Academic Verification',
-                style: TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)),
-            subtitle: const Text('Manage student or faculty credibility tier & profile ring',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-            trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppColors.textMuted),
-            onTap: () async {
-              final uid = _authRepo.currentUser?.uid;
-              if (uid != null) {
-                final user = await _profileRepo.getUserProfile(uid);
-                if (user != null && context.mounted) {
-                  Navigator.push(
-                    context,
-                    SlidePageTransition(page: VerificationSettingsScreen(user: user)),
-                  );
-                }
-              }
             },
           ),
 

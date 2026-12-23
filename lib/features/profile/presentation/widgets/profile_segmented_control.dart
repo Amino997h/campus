@@ -38,16 +38,6 @@ class ProfileSegmentedControl extends StatelessWidget {
               isSelected: selectedIndex == 0,
             ),
           ),
-          const SizedBox(width: 4.0),
-          Expanded(
-            child: _buildTabButton(
-              index: 1,
-              icon: Icons.code_rounded,
-              title: 'Projects',
-              count: projectsCount,
-              isSelected: selectedIndex == 1,
-            ),
-          ),
           if (showResumeTab) ...[
             const SizedBox(width: 4.0),
             Expanded(

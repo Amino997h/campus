@@ -41,6 +41,8 @@ class PostRepository {
   Future<void> createPost({
     required String text,
     String? imageUrl,
+    String? pdfBase64,
+    String? pdfName,
     String? projectRefId,
     String? projectRefTitle,
     String? projectRefUrl,
@@ -62,6 +64,8 @@ class PostRepository {
       'major': major,
       'content': text,
       'imageUrl': imageUrl ?? '',
+      ...?pdfBase64 != null ? {'pdfBase64': pdfBase64} : null,
+      ...?pdfName != null ? {'pdfName': pdfName} : null,
       ...?projectRefId != null ? {'projectRefId': projectRefId} : null,
       ...?projectRefTitle != null ? {'projectRefTitle': projectRefTitle} : null,
       ...?projectRefUrl != null ? {'projectRefUrl': projectRefUrl} : null,

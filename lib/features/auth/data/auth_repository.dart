@@ -99,12 +99,20 @@ class AuthRepository {
     }
   }
 
-  // تسجيل الدخول أو إنشاء حساب عبر Google
-  Future<String?> signInWithGoogle() async {
+  // تسجيل الدخول أو إنشاء حساب عبر Google (أستاذ أو طالب)
+  Future<String?> signInWithGoogle({bool isProfessor = false}) async {
     try {
       final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
       if (googleUser == null) {
         return 'Sign in cancelled'; // المستخدم ألغى النافذة
+      }
+
+      if (isProfessor) {
+        final email = googleUser.email.trim().toLowerCase();
+        if (!email.endsWith('.dz')) {
+          await _googleSignIn.signOut();
+          return 'Professor email must end with .dz';
+        }
       }
 
       final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
@@ -132,8 +140,8 @@ class AuthRepository {
             'username': cleanUsername.isNotEmpty ? cleanUsername : 'student_${user.uid.substring(0, 5)}',
             'username_lower': cleanUsername.toLowerCase(),
             'email': user.email ?? '',
-            'major': 'CS',
-            'bio': 'Campus student',
+            'major': '',
+            'bio': isProfessor ? 'University Professor' : 'Campus student',
             'photoUrl': user.photoURL ?? '',
             'createdAt': FieldValue.serverTimestamp(),
             'postsCount': 0,
@@ -143,12 +151,21 @@ class AuthRepository {
             'following': <String>[],
             'isOnline': true,
             'showOnlineStatus': true,
-            'verificationLevel': 1,
-            'verificationRole': 'student',
-            'academicEmail': '',
+            'verificationLevel': isProfessor ? 3 : 1,
+            'verificationRole': isProfessor ? 'professor' : 'student',
+            'isVerified': isProfessor,
+            'studentId': '',
+            'academicEmail': isProfessor ? (user.email ?? '') : '',
             'verificationDocUrl': '',
-            'verificationStatus': 'none',
+            'verificationStatus': isProfessor ? 'verified' : 'none',
             'earnedReplyPoints': 0,
+          });
+        } else if (isProfessor) {
+          await userDocRef.update({
+            'verificationRole': 'professor',
+            'isVerified': true,
+            'verificationStatus': 'verified',
+            'academicEmail': user.email ?? '',
           });
         }
       }
@@ -156,6 +173,35 @@ class AuthRepository {
       return null; // نجاح
     } on FirebaseAuthException catch (e) {
       return e.message ?? 'Google sign in failed';
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  // إتمام توثيق الطالب بعد فحص بطاقة الطالب
+  Future<String?> completeStudentVerification({
+    required String uid,
+    required String studentId,
+  }) async {
+    try {
+      final existing = await _firestore
+          .collection('users')
+          .where('studentId', isEqualTo: studentId)
+          .limit(1)
+          .get();
+
+      if (existing.docs.isNotEmpty && existing.docs.first.id != uid) {
+        return 'This student card is already linked to another account.';
+      }
+
+      await _firestore.collection('users').doc(uid).set({
+        'studentId': studentId,
+        'isVerified': true,
+        'verificationRole': 'student',
+        'verificationStatus': 'verified',
+      }, SetOptions(merge: true));
+
+      return null;
     } catch (e) {
       return e.toString();
     }
